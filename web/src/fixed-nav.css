@@ -16,5 +16,8 @@
 @media(min-width:841px) and (max-width:1399px){#shell .primary-nav .category{padding-inline:13px}}
 @media(min-width:1261px) and (max-width:1320px){#shell .primary-nav .category{padding-inline:10px;font-size:12.5px}}
 @media(min-width:841px) and (max-width:1260px){#shell .primary-nav .category{padding-inline:12px}}
+/* Between 841 and 1160px the brand column beside the centred nav is the scarce space (the selector's compact form
+ * needs it, #182); item padding, not type size, gives it back. */
+@media(min-width:841px) and (max-width:1160px){#shell .primary-nav .category{padding-inline:8px}}
 @media(min-width:841px) and (max-width:1020px){#shell .primary-nav .category{padding-inline:8px;font-size:12.5px}}
 @media(min-width:841px) and (max-width:900px){#shell .primary-nav .category{padding-inline:5px;font-size:12px}}

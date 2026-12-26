@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openRoute, project, signIn, snap } from './ui-regressions';
+import { openProjects, openRoute, project, signIn, snap } from './ui-regressions';
 
 // Adaptive floating bottom navigation (#140). Registered from foundation.spec.ts.
 const FULL = ['Workspace', 'Integrations', 'Knowledge', 'Development', 'Monitoring', 'More'];
@@ -86,7 +86,7 @@ export function registerBottomNavTests() {
     await page.goForward();
     await expect(page.locator('.bottom-nav [aria-current]')).toHaveAttribute('data-value', 'knowledge');
     await openRoute(page, id, 'kanban');
-    await page.locator('.project-picker').click();
+    await openProjects(page);
     await page.locator('.popover .menu-item', { hasText: 'bn-active' }).first().click();
     expect(await page.locator('.bottom-nav .bn-item').count()).toBe(6);
     // primary items navigate and the secondary nav follows

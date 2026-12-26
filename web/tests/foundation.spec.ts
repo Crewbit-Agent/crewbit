@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
 import {execFileSync} from 'node:child_process';
 import AxeBuilder from '@axe-core/playwright';
-import {registerUiRegressionTests} from './ui-regressions';
+import {registerUiRegressionTests, openProjects} from './ui-regressions';
 import {registerFixedNavTests} from './fixed-nav';
 import {registerGlobalHeaderTests} from './global-header';
+import {registerWorkspaceSelectorTests} from './workspace-selector';
 import {registerBreadcrumbTests} from './breadcrumb';
 import {registerBottomNavTests} from './bottom-nav';
 import {registerIntegrationTests} from './integrations';
@@ -92,10 +93,10 @@ test('owner setup, session persistence and sign-in on mobile', async ({ page }) 
   await page.keyboard.press('Enter');
   await expect(page.locator('dialog')).not.toBeVisible();
   await expect(page.locator('#work .empty')).toBeVisible();
-  await page.locator('.project-picker').click();
+  const opener = await openProjects(page);
   await expect(page.locator('#switch-search')).toBeFocused();
   await page.keyboard.press('Escape');
-  await expect(page.locator('.project-picker')).toBeFocused();
+  await expect(opener).toBeFocused();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.locator('#shell .user').click(); // Logout lives in the avatar menu
   await page.getByRole('button', { name: 'Logout' }).click();
@@ -182,7 +183,7 @@ test('owner setup, session persistence and sign-in on mobile', async ({ page }) 
   await page.reload();
   await expect(page.locator('.project-picker')).toContainText('Atlas');
   await expect(page.locator('.health-row')).toHaveCount(3);
-  await page.locator('.project-picker').click();
+  await openProjects(page);
   await page.locator('.menu-item').filter({hasText:/All projects|Semua proyek/}).click();
   await expect(page.locator('.overview .left')).toContainText('Atlas');
   await page.locator('[data-action=browseStage][data-value=planned]').click();
@@ -1301,6 +1302,7 @@ with db:
 registerUiRegressionTests();
 registerFixedNavTests();
 registerGlobalHeaderTests();
+registerWorkspaceSelectorTests();
 registerBreadcrumbTests();
 registerBottomNavTests();
 registerIntegrationTests();

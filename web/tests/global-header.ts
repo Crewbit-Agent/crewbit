@@ -82,13 +82,16 @@ export function registerGlobalHeaderTests() {
           const rects = await page.evaluate(() => {
             const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
             const logo = r('.logo-btn'), picker = r('.project-picker'), tl = r('.tools');
+            const pickerShown = picker.width > 0;
             const nav = document.querySelector('.primary-nav')!.getBoundingClientRect();
-            return { logo: [logo.left, logo.right] as [number, number], picker: [picker.left, picker.right] as [number, number], tools: [tl.left] as [number], navShown: nav.width > 0, nav: [nav.left, nav.right] as [number, number] };
+            return { logo: [logo.left, logo.right] as [number, number], picker: [picker.left, picker.right] as [number, number], tools: [tl.left] as [number], pickerShown, navShown: nav.width > 0, nav: [nav.left, nav.right] as [number, number] };
           });
-          expect(rects.picker[0], `${width}px logo/picker`).toBeGreaterThanOrEqual(rects.logo[1] - 0.5);
-          expect(rects.picker[1], `${width}px picker/tools`).toBeLessThanOrEqual(rects.tools[0] + 0.5);
+          if (rects.pickerShown) {
+            expect(rects.picker[0], `${width}px logo/picker`).toBeGreaterThanOrEqual(rects.logo[1] - 0.5);
+            expect(rects.picker[1], `${width}px picker/tools`).toBeLessThanOrEqual(rects.tools[0] + 0.5);
+          }
           if (rects.navShown) {
-            expect(rects.nav[0], `${width}px nav/brand`).toBeGreaterThanOrEqual(rects.picker[1] - 0.5);
+            expect(rects.nav[0], `${width}px nav/brand`).toBeGreaterThanOrEqual((rects.pickerShown ? rects.picker[1] : rects.logo[1]) - 0.5);
             expect(rects.nav[1], `${width}px nav/tools`).toBeLessThanOrEqual(rects.tools[0] - 4);
           }
           if (locale === 'en' && theme === 'dark' && [1440, 1024, 768, 390, 360].includes(width)) await snap(page, `hdr-${width}`);
@@ -107,13 +110,14 @@ export function registerGlobalHeaderTests() {
       const wide = await quickVisible(page);
       const pop = await openAvatar(page);
       if (wide) {
-        await expect(pop.locator('.menu-item')).toHaveText([/Settings/, /Logout/]);
+        await expect(pop.locator('.menu-item:not(.ws-row)')).toHaveText([/Settings/, /Logout/]);
         await expect(pop.locator('.segments, h3')).toHaveCount(0);
-        await expect(pop.locator('hr')).toHaveCount(1);
+        await expect(pop.locator('hr')).toHaveCount((await pop.locator('.ws-row').count()) ? 2 : 1);
         await expect(page.locator('#shell [data-action=theme]')).toBeVisible();
         await expect(page.locator('#shell .lang-direct')).toBeVisible();
       } else {
-        const order = await pop.locator('h3, .menu-item').allInnerTexts();
+        const order = await pop.locator('h3, .menu-item:not(.ws-row)').allInnerTexts();
+        order.splice(0, order[0]?.trim().startsWith('Workspace') || order[0]?.trim().startsWith('Ruang') ? 1 : 0);
         expect(order.map(t => t.trim().split('\n')[0])).toEqual(['Theme', 'Language', 'Settings', 'Logout']);
         await expect(pop.locator('.segments')).toHaveCount(2);
         await expect(page.locator('#shell [data-action=theme]')).toBeHidden();
@@ -148,8 +152,8 @@ export function registerGlobalHeaderTests() {
     expect(await page.evaluate(() => document.documentElement.dataset.theme)).not.toBe(before); // persisted
     pop = await openAvatar(page);
     await pop.locator('.segments').nth(1).locator('button', { hasText: 'Bahasa Indonesia' }).click();
-    await expect(page.locator('.pop-prefs h3').first()).toHaveText('Tema');
-    await expect(pop.locator('.menu-item').first()).toHaveText(/Pengaturan/);
+    await expect(page.locator('.pop-prefs h3').filter({ hasNotText: /Workspace|Ruang kerja/ }).first()).toHaveText('Tema');
+    await expect(pop.locator('.menu-item:not(.ws-row)').first()).toHaveText(/Pengaturan/);
     await pop.locator('.menu-item', { hasText: 'Pengaturan' }).click();
     await expect(page).toHaveURL(/#\/settings/);
     await page.setViewportSize({ width: 1440, height: 900 });
