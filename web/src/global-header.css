@@ -22,3 +22,17 @@
  * a single responsive source of truth. Applies to the shared .sys-breadcrumb component markup and
  * the System pages' eyebrow trail. */
 @media(min-width:841px){.sys-breadcrumb,.sys-eyebrow{display:none}}
+
+/* Workspace selector modes (issue #182). Shell.svelte measures the room the header really has (the brand
+ * column next to the centred nav) and sets data-mode: full = icon + name + chevron, compact = icon + chevron,
+ * or the selector leaves the header for the avatar menu (hidden). The source sheets hid the icon at <=980px
+ * and let the name collapse to one character; neither happens any more, and no font or icon size is reduced. */
+#shell .project-picker[hidden]{display:none}
+#shell .project-picker .project-glyph{display:flex}
+#shell .project-picker.compact .pp-name{display:none}
+#shell .project-picker.compact{padding-inline:6px}
+#shell .project-picker .pp-measure{position:absolute;visibility:hidden;pointer-events:none;white-space:nowrap;height:0;overflow:hidden}
+#shell .brand-group{align-items:center}
+#shell .brand-group :is(.logo-btn,.divider){flex:none}
+/* the workspace row in the avatar menu mirrors the header control */
+.pop-prefs .ws-row{width:100%}

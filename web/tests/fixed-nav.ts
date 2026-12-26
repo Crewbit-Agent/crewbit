@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openRoute, project, signIn, snap } from './ui-regressions';
+import { openProjects, openRoute, project, signIn, snap } from './ui-regressions';
 
 // Owner-approved fixed primary navbar (#140). Registered from foundation.spec.ts.
 const FIXED_EN = ['Workspace', 'Integrations', 'Knowledge', 'Development', 'Monitoring', 'More'];
@@ -206,7 +206,7 @@ export function registerFixedNavTests() {
     await page.goForward();
     expect(await bar(page)).toEqual({ labels: FIXED_EN, active: ['more'] });
     // switching the project must not change the bar structure
-    await page.locator('.project-picker').click();
+    await openProjects(page);
     await page.locator('.popover .menu-item', { hasText: 'nav-state' }).first().click();
     expect((await bar(page)).labels).toEqual(FIXED_EN);
   });

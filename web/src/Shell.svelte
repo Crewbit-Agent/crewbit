@@ -31,6 +31,45 @@
   let quickHidden = false;
   function measureQuick() { quickHidden = !!quick && !quick.offsetWidth; }
   onMount(measureQuick);
+  // Workspace selector placement, decided from the width the header actually has (see fit()):
+  //   full    icon + name + chevron next to the logo
+  //   compact icon + chevron next to the logo
+  //   menu    not in the header at all: a "Workspace" row at the top of the avatar menu (mobile, or when even
+  //           the compact form cannot sit beside the logo without crowding it)
+  let place: 'full' | 'compact' | 'menu' = 'full';
+  let brandGroup: HTMLElement, picker: HTMLButtonElement, pickerName: HTMLElement, measure: HTMLElement, navEl: HTMLElement, userBtn: HTMLButtonElement;
+  let fixedW = 0;           // everything in the picker except the name text
+  let fitting = false;
+  async function fit() {
+    if (!brandGroup || !picker || fitting) return;
+    fitting = true;
+    try {
+      if (!navEl.offsetWidth) { place = 'menu'; return; }           // compact navigation layout: bottom bar, selector lives in the avatar menu
+      if (place !== 'full') { place = 'full'; await tick(); }       // measure the real full form, then decide
+      // Intrinsic widths from the parts (never from the picker's own, possibly squeezed, width).
+      const cs = getComputedStyle(picker), px = (v: string) => parseFloat(v) || 0;
+      const gap = px(cs.columnGap);
+      const parts = [...picker.children].filter(c => c !== pickerName && c !== measure) as HTMLElement[];
+      const chrome = px(cs.paddingLeft) + px(cs.paddingRight) + px(cs.borderLeftWidth) + px(cs.borderRightWidth) + parts.reduce((n, c) => n + c.getBoundingClientRect().width, 0);
+      fixedW = chrome + gap * parts.length;               // icon + chevron + padding + the two gaps around the name
+      const cap = parseFloat(getComputedStyle(picker).maxWidth);
+      const fullW = Math.min(Number.isFinite(cap) ? cap : Infinity, fixedW + measure.offsetWidth);
+      const compactW = chrome + gap * (parts.length - 1);
+      const others = [...brandGroup.children].filter(c => c !== picker && (c as HTMLElement).offsetWidth > 0) as HTMLElement[];
+      const groupGap = parseFloat(getComputedStyle(brandGroup).columnGap) || 0;
+      const avail = brandGroup.clientWidth - others.reduce((n, c) => n + c.offsetWidth, 0) - groupGap * others.length;
+      place = avail >= fullW ? 'full' : avail >= compactW ? 'compact' : 'menu';
+    } finally { fitting = false; }
+  }
+  onMount(() => {
+    const ro = new ResizeObserver(() => void fit());
+    ro.observe(brandGroup);
+    void document.fonts?.ready.then(() => fit());
+    void tick().then(fit);
+    return () => ro.disconnect();
+  });
+  $: if (brandGroup && (projectName || locale)) void tick().then(fit);
+  $: selectorInMenu = place === 'menu';
   let hiddenGroups: string[] = [];
   $: moreActive = overflowGroups.includes(group as typeof overflowGroups[number]);
   $: en = locale === 'en';
@@ -106,13 +145,13 @@
   }
 </script>
 
-<svelte:window on:keydown={keyboard} on:resize={() => { closeMenu(); measureQuick(); }} on:scroll={() => closeMenu()}
+<svelte:window on:keydown={keyboard} on:resize={() => { closeMenu(); measureQuick(); void fit(); }} on:scroll={() => closeMenu()}
   on:pointerdown={e => { if (menu && e.target instanceof Node && !pop.contains(e.target) && !trigger?.contains(e.target)) closeMenu(); }} />
 <svelte:head><title>{group.items.find(i => i.route === route)?.label[lang]} · {projectName} · Crewbit</title></svelte:head>
 <header id="shell">
   <a class="skip" href="#work" data-action="skipContent" on:click|preventDefault={() => document.getElementById('work')?.focus()}>{en ? 'Skip to content' : 'Lewati ke konten'}</a>
   <div class="frame top-line">
-    <div class="od-row brand-group">
+    <div class="od-row brand-group" bind:this={brandGroup}>
       <button type="button" class="logo-btn" aria-label="Crewbit" data-action="route" data-value="overview" on:click={() => go('overview')}>
         <span class="brand" role="img" aria-label="Crewbit">
           <img class="od-media" width="2172" height="724" alt="" src="/Crewbit-Logo.png" />
@@ -120,12 +159,13 @@
         </span>
       </button>
       <i class="divider"></i>
-      <button type="button" class="project-picker" aria-label={(en ? 'Switch project: ' : 'Ganti proyek: ')+projectName}
-        data-action="menu" data-value="projects" aria-haspopup="true" aria-expanded={menu === 'projects'} on:click={e => openMenu('projects',e.currentTarget)}>
-        <span class="project-glyph"><Icon name="boxes" /></span><span class="od-truncate">{projectName}</span><Icon name="chevron-down" size={15} />
+      <button type="button" class="project-picker" class:compact={place === 'compact'} hidden={selectorInMenu} bind:this={picker} aria-label={(en ? 'Switch project: ' : 'Ganti proyek: ')+projectName}
+        data-action="menu" data-value="projects" data-mode={place} aria-haspopup="true" aria-expanded={menu === 'projects'} on:click={e => openMenu('projects',e.currentTarget)}>
+        <span class="project-glyph"><Icon name="boxes" /></span><span class="od-truncate pp-name" bind:this={pickerName}>{projectName}</span><Icon name="chevron-down" size={15} />
+        <span class="pp-measure" aria-hidden="true" bind:this={measure}>{projectName}</span>
       </button>
     </div>
-    <nav class="primary-nav" aria-label="Menu">
+    <nav class="primary-nav" aria-label="Menu" bind:this={navEl}>
       {#each primaryGroups as g (g.key)}
         <button type="button" class="category" data-action="group" data-value={g.key} data-nav="primary" aria-current={group === g ? 'true' : undefined} on:click={() => go(g.home)}>{g.label[lang]}</button>
       {/each}
@@ -139,7 +179,7 @@
         <button type="button" class="ib" data-action="theme" title={themeLabel} aria-label={themeLabel} on:click={toggleTheme}><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={19} /></button>
         <button type="button" data-action="menu" data-value="language" class="lang-direct" aria-label={en ? 'EN · Language' : 'ID · Bahasa'} title={en ? 'Language' : 'Bahasa'} aria-expanded={menu === 'language'} on:click={e => openMenu('language',e.currentTarget)}><Icon name="globe" />{locale.toUpperCase()}<Icon name="chevron-down" size={13} /></button>
       </div>
-      <button type="button" class="user" data-action="menu" data-value="prefs" aria-label={preferences} title={preferences} aria-expanded={menu === 'prefs'} on:click={e => openMenu('prefs',e.currentTarget)}><span>{en ? 'O' : 'P'}</span></button>
+      <button type="button" class="user" bind:this={userBtn} data-action="menu" data-value="prefs" aria-label={preferences} title={preferences} aria-expanded={menu === 'prefs'} on:click={e => openMenu('prefs',e.currentTarget)}><span>{en ? 'O' : 'P'}</span></button>
     </div>
   </div>
   <div class="frame under-line od-row between">
@@ -157,6 +197,13 @@
 {/snippet}
 {#snippet prefs()}
     <div class="pref-stack od-stack g12">
+      {#if selectorInMenu}
+        <div class="od-field g8">
+          <h3>{en ? 'Workspace' : 'Ruang kerja'}</h3>
+          <button type="button" class="menu-item ws-row" data-action="menu" data-value="projects" aria-haspopup="true" aria-label={(en ? 'Switch project: ' : 'Ganti proyek: ')+projectName} on:click={() => openMenu('projects', userBtn)}><Icon name="boxes" /><span class="od-fill od-truncate">{projectName}</span><Icon name="chevron-right" size={16} /></button>
+        </div>
+        <hr />
+      {/if}
       {#if quickHidden}
         <div class="od-field g8">
           <h3>{en ? 'Theme' : 'Tema'}</h3>

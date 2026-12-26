@@ -127,3 +127,12 @@ test('template Pinned toggle renders its star icon and works', async ({ page, ba
   await expect(pins).toHaveAttribute('aria-pressed', 'true');
 });
 }
+
+/** Opens the project switcher popover from wherever the header places it (#182): the picker when shown, else avatar menu → Workspace row. */
+export async function openProjects(page: Page) {
+  const picker = page.locator('#shell .project-picker');
+  if (await picker.isVisible()) { await picker.click(); return picker; }
+  await page.locator('#shell .user').click();
+  await page.locator('.pop-prefs .ws-row').click();
+  return page.locator('#shell .user');
+}
